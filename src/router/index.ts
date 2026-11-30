@@ -437,6 +437,14 @@ export const asyncRouterMap: AppRouteRecordRaw[] = [
         }
       },
       {
+        path: 'multiple-cesiumWebgpu',
+        component: () => import('@/views/Function/cesiumWebgpu.vue'),
+        name: 'cesiumWebgpu',
+        meta: {
+          title: 'Cesium WebGPU'
+        }
+      },
+      {
         path: 'multiple-threeMap',
         component: () => import('@/views/Function/threeMap.vue'),
         name: 'threeMap',

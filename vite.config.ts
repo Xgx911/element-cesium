@@ -40,7 +40,13 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
           defineModel: true
         }
       }),
-      cesium(),
+      // dev 默认会用 28MB 的 CesiumUnminified，改成压缩版（11MB）
+      // 静态资源（Assets/Workers/Widgets）同样直连 fork 目录，避免被 pnpm 换包
+      cesium({
+        devMinifyCesium: true,
+        cesiumBuildRootPath: pathResolve('../cesium-webgpu/Build'),
+        cesiumBuildPath: `${pathResolve('../cesium-webgpu/Build/Cesium')}/`
+      }),
       VueJsx(),
       ServerUrlCopy(),
       progress(),
@@ -115,6 +121,14 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
         {
           find: /\@\//,
           replacement: `${pathResolve('src')}/`
+        },
+        {
+          // cesium-webgpu fork：源码树里 .ts 文件按 .js 写导入，Vite 无法解析，
+          // 这里只把精确的 'cesium' 指向它编译好的 ESM 产物。
+          // 直接指向 fork 目录（而不是 node_modules/cesium），避免 pnpm add 时
+          // 传递依赖把顶层 cesium 换成官方版、导致 Viewer.createAsync 丢失。
+          find: /^cesium$/,
+          replacement: `${pathResolve('../cesium-webgpu/Build/Cesium/index.js')}`
         }
       ]
     },
@@ -144,6 +158,10 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
     },
     server: {
       port: 4000,
+      fs: {
+        // cesium 通过 link: 指向项目外的 fork 目录，需显式放行读取
+        allow: [root, pathResolve('node_modules/cesium'), pathResolve('../cesium-webgpu')]
+      },
       proxy: {
         // 选项写法
         '/api': {
@@ -177,7 +195,9 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
         '@zxcvbn-ts/core',
         'dayjs',
         'cropperjs'
-      ]
+      ],
+      // cesium 通过 aliased 指向 23MB 的 ESM 产物，不进预打包
+      exclude: ['cesium']
     }
   }
 }

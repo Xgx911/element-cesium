@@ -7,3 +7,13 @@ dist-ssr
 pnpm-debug
 stats.html
 .idea
+.workbuddy
+docs
+.history
+
+# 3D 模型资源（1.3GB，外置到静态服务，用 VITE_PROJECT_URL 指向）
+public/modal
+
+# 本地日志
+dev9.log
+*.log

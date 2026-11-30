@@ -1,7 +1,12 @@
+// Cesium 资源基准路径，必须最先执行（云天空 exr/bin、Workers 都依赖它）
+import '@/views/Function/cesiumWebgpu/_compat/cesiumBase'
 import 'vue/jsx'
 
 // 引入windi css
 import '@/plugins/unocss'
+
+// 迁移过来的地图模块依赖全局 globelvar，必须在其它模块之前初始化
+import '@/views/Function/cesiumWebgpu/_compat/globelvar'
 
 // 导入全局的svg图标
 import '@/plugins/svgIcon'

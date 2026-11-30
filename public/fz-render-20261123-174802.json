@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "1.0.0",
+  "meta": {
+    "tool": "glb-debugger",
+    "toolVersion": "1.0.0",
+    "threeRevision": "186",
+    "name": "fz",
+    "createdAt": "2026-11-23T09:48:02.682Z",
+    "modelFingerprint": ""
+  },
+  "camera": {
+    "type": "perspective",
+    "position": [
+      1278.855,
+      1184.9387,
+      870.9219
+    ],
+    "target": [
+      -590.7624,
+      -59.3196,
+      507.3521
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "fov": 45,
+    "zoom": 1,
+    "near": 20.475407,
+    "far": 41997.05
+  },
+  "renderer": {
+    "exposure": 0.5,
+    "pixelRatioCap": 1.5,
+    "renderScale": 1,
+    "anisotropy": 8,
+    "background": {
+      "type": "sky",
+      "color": "#0b0e13",
+      "envId": null,
+      "blurriness": 0
+    },
+    "environmentIntensity": 0.22,
+    "environmentRotationY": 0
+  },
+  "materials": [
+    {
+      "key": "t-mwt2aqmw-1/0material37_0.b3dm/mesh_0#0:（未命名材质）",
+      "scope": "instance",
+      "target": {
+        "nodePath": "t-mwt2aqmw-1/0material37_0.b3dm/mesh_0",
+        "materialSlot": 0,
+        "sourceMaterialName": "（未命名材质）"
+      },
+      "props": {
+        "opacity": 0.89
+      }
+    },
+    {
+      "key": "t-mwt2aqmw-1/0material37_0.b3dm/mesh_0#0:material · override",
+      "scope": "instance",
+      "target": {
+        "nodePath": "t-mwt2aqmw-1/0material37_0.b3dm/mesh_0",
+        "materialSlot": 0,
+        "sourceMaterialName": "material · override"
+      },
+      "props": {
+        "opacity": 0.62
+      }
+    },
+    {
+      "key": "t-mwt2aqmw-1/0composite4.cmpt/#4/mesh_0#0:（未命名材质）",
+      "scope": "instance",
+      "target": {
+        "nodePath": "t-mwt2aqmw-1/0composite4.cmpt/#4/mesh_0",
+        "materialSlot": 0,
+        "sourceMaterialName": "（未命名材质）"
+      },
+      "props": {
+        "opacity": 0.84
+      }
+    },
+    {
+      "key": "t-mwt2aqmw-1/0composite4.cmpt/#4/mesh_0#0:material · override",
+      "scope": "instance",
+      "target": {
+        "nodePath": "t-mwt2aqmw-1/0composite4.cmpt/#4/mesh_0",
+        "materialSlot": 0,
+        "sourceMaterialName": "material · override"
+      },
+      "props": {
+        "opacity": 0.45
+      }
+    }
+  ],
+  "lights": [
+    {
+      "id": "sun",
+      "name": "太阳（模拟）",
+      "type": "directional",
+      "source": "sun",
+      "enabled": true,
+      "color": "#ffffff",
+      "intensity": 17.05,
+      "castShadow": true,
+      "position": [
+        40,
+        60,
+        30
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "shadow": {
+        "mapSize": 4096,
+        "radius": 2,
+        "bias": -0.0002,
+        "normalBias": 0.02,
+        "camera": {
+          "scale": 1.15,
+          "depth": 2
+        }
+      },
+      "autoNightBoost": false,
+      "dayIntensity": 2.6,
+      "nightIntensity": 0
+    },
+    {
+      "id": "ambient",
+      "name": "环境光",
+      "type": "ambient",
+      "source": "manual",
+      "enabled": true,
+      "color": "#ffffff",
+      "intensity": 3.4,
+      "castShadow": false,
+      "position": [
+        0,
+        10,
+        0
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "autoNightBoost": false,
+      "dayIntensity": 3.4,
+      "nightIntensity": 3.4
+    },
+    {
+      "id": "sky-fill",
+      "name": "天空补光",
+      "type": "hemisphere",
+      "source": "manual",
+      "enabled": false,
+      "color": "#bcd6f0",
+      "groundColor": "#3a3a3a",
+      "intensity": 0.6,
+      "castShadow": false,
+      "position": [
+        0,
+        10,
+        0
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ],
+      "autoNightBoost": false,
+      "dayIntensity": 0.6,
+      "nightIntensity": 0.08
+    }
+  ],
+  "env": {
+    "atmosphere": "sky-addon",
+    "sky": {
+      "enabled": true,
+      "turbidity": 4,
+      "rayleigh": 1.6,
+      "mieCoefficient": 0.004,
+      "mieDirectionalG": 0.8
+    },
+    "clouds": {
+      "backend": "procedural",
+      "enabled": false,
+      "coverage": 0.5,
+      "opacity": 0.7,
+      "scale": 2.2,
+      "altitude": 900,
+      "thickness": 800,
+      "windSpeed": 0.3,
+      "windDirectionDeg": 45
+    }
+  },
+  "time": {
+    "mode": "simulated",
+    "isoDateTime": "2026-06-21T10:00",
+    "timeZone": "Asia/Shanghai",
+    "latitude": 39.9042,
+    "longitude": 116.4074,
+    "northOffsetDeg": 0,
+    "manualSun": {
+      "azimuthDeg": 135,
+      "elevationDeg": 45
+    },
+    "dayCycle": {
+      "enabled": true,
+      "hour": 10,
+      "playing": false,
+      "speed": 1,
+      "loop": true
+    }
+  },
+  "weather": {
+    "preset": "clear",
+    "precip": {
+      "type": "none",
+      "intensity": 0.4
+    },
+    "windSpeed": 0.3,
+    "windDirectionDeg": 45,
+    "fog": {
+      "enabled": false,
+      "density": 0.35,
+      "color": "#9fb4c7"
+    },
+    "surfaceOverrides": []
+  },
+  "shadow": {
+    "enabled": true,
+    "texelMeters": 0.01,
+    "focus": "view",
+    "focusPadding": 1.15
+  },
+  "post": {
+    "ao": {
+      "enabled": true,
+      "mode": "balanced",
+      "intensity": 0.6,
+      "radius": 0.8,
+      "ambientOnly": true
+    },
+    "fog": {
+      "volumetric": false,
+      "density": 0.012,
+      "steps": 32,
+      "scattering": 0.6,
+      "heightFalloff": 0.08,
+      "baseHeight": 0,
+      "color": "#9fb4c7"
+    },
+    "bloom": {
+      "enabled": false,
+      "intensity": 0.4,
+      "threshold": 0.9
+    },
+    "contact": {
+      "enabled": false,
+      "distance": 0.025,
+      "thickness": 0.05,
+      "strength": 0.85,
+      "steps": 20
+    },
+    "grade": {
+      "whiteBalance": 6500,
+      "tint": 0,
+      "contrast": 1,
+      "saturation": 1
+    },
+    "dof": {
+      "enabled": false,
+      "autoFocus": true,
+      "distance": 10,
+      "range": 0.25,
+      "bokehScale": 2
+    },
+    "aa": "smaa-high",
+    "msaa": 4,
+    "tonemap": "neutral"
+  },
+  "quality": "custom"
+}

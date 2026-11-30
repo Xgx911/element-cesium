@@ -1,0 +1,52 @@
+[
+  {
+    "id": 0,
+    "river": "闽江水系",
+    "name": "闽江水系-1",
+    "centerline": "reach_0_centerline.geojson",
+    "water": "reach_0_water.geojson",
+    "height": 20,
+    "center": [
+      118.881974,
+      26.21382
+    ],
+    "focus": [
+      119.378769,
+      25.96711
+    ],
+    "shorePx": 2,
+    "lengthKm": 216.6,
+    "bbox": {
+      "west": 118.174713,
+      "east": 119.682237,
+      "south": 25.960058,
+      "north": 26.641096
+    },
+    "points": 1709
+  },
+  {
+    "id": 1,
+    "river": "白龙江",
+    "name": "白龙江-2",
+    "centerline": "reach_1_centerline.geojson",
+    "water": "reach_1_water.geojson",
+    "height": 25,
+    "center": [
+      119.322106,
+      26.05419
+    ],
+    "focus": [
+      119.39726,
+      26.01447
+    ],
+    "shorePx": 2,
+    "lengthKm": 30.4,
+    "bbox": {
+      "west": 119.209825,
+      "east": 119.442392,
+      "south": 25.976259,
+      "north": 26.110025
+    },
+    "points": 529
+  }
+]
