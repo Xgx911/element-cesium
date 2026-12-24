@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 // map.init.js
-import { onBeforeUnmount, onMounted, ref, nextTick, watch, shallowReactive, computed, shallowRef, inject } from "vue";
+import { onBeforeUnmount, onMounted, ref, nextTick, watch, shallowReactive, computed, shallowRef, inject, reactive } from "vue";
 import * as Cesium from "cesium";
 import {
   tiandituAnnotationProvider,
@@ -18,6 +18,12 @@ import { flyDiveCinematic } from './fragmentShader2'
 import { loadTilesetWithTransform } from './showNewBuilding'
 import { enableCameraBoundsLock, safeFlyTo, setBoundsEnabled, clearBoundsDebug } from './bouth'
 import { useBuildingLayers, loadedFloors, clearBuildingLayers } from './useBuildingLayers'
+import {
+  createModelTransformGizmo,
+  type ModelTransformGizmo,
+  type ModelTransformMode,
+  type ModelTransformValues,
+} from './modelTransformGizmo'
 import BuildingLayerVideoPopup from './BuildingLayerVideoPopup.vue'
 import { useBuildingLayerVideoPopup } from './useBuildingLayerVideoPopup'
 import { useBuildingLayerVideoHover } from './useBuildingLayerVideoHover'
@@ -87,15 +93,30 @@ let maxAliasedLineWidth = 1;
 let lineWidthGuardInstalled = false;
 let handler: Cesium.ScreenSpaceEventHandler | null = null;
 let removeScaleScreenWheelFix: (() => void) | null = null;
-// const buildingPrimitives: Cesium.Model[] = [];
 let rightViewid = inject('rgihtcomutedviD')
-let buildingPrimitives: Cesium.Model[] = shallowReactive([])
+let buildingPrimitives: Cesium.Cesium3DTileset[] = shallowReactive([])
+const buildingPrimitiveById = new Map<string, Cesium.Cesium3DTileset>();
 let buildFlag = ref<boolean>(false)
-// 建筑模型是否正在加载，用于挡住重复触发（buildFlag 表示已完成）
-let buildLoading = false;
+let buildingLoadPromise: Promise<void> | null = null;
+let cdDongcheLoadPromise: Promise<Cesium.Cesium3DTileset | undefined> | null = null;
+let cdDongcheResolvedUrl = '';
 // 上次整体加载失败的时间，用于冷却，避免相机事件每 300ms 反复重试同一个坏地址
 let buildFailedAt = 0;
 const BUILD_RETRY_COOLDOWN = 30_000;
+let modelTransformGizmo: ModelTransformGizmo | null = null;
+let buildingLayersLoadingPromise: Promise<void> | null = null;
+const CD_DONGCHE_ID = 'cd-dongche';
+const modelEditorState = reactive({
+  selected: false,
+  loading: false,
+  status: '',
+  mode: 'translate' as ModelTransformMode,
+  lng: 104.1235985638215,
+  lat: 30.697809392652018,
+  height: 466,
+  heading: -0.09,
+  scale: 1.37,
+});
 // 福州南站动态水面控制器（河流），销毁时统一清理
 let fuzhouRiverWater: WaterPrimitiveController | null = null;
 // 相机距地面高度低于该值（米）时显示 beforeModalShow 为 true 的标注，缩小回去则隐藏
@@ -153,15 +174,15 @@ const scheduleBuildingLayerVideoPopupClose = buildingLayerVideoHover.scheduleClo
 const buildList = ref<BuildItem[]>([
   {
     id: "cd-dongche",
-    lng: 104.113705391790,
-    lat: 30.6937251364241,
+    lng: 104.12360230960583,
+    lat:30.697809392631676,
     marklng: 104.12430556122254,
     marklat: 30.69798422781902,
-    height: 476,
+    height: 462,
     name: "段本部",
     modalShow: true,
-    scale: 0.860,
-    heading: -0.09,     // 正常旋转 90 度
+    scale: 1.3450293040501275,
+    heading: 0.21131829155649484,     // 正常旋转 90 度
     offsetX: 0,      // 水平往东挪 2 米
     offsetY: 10,     // 水平往南挪 1 米
     url: `${globelvar.projectUrl}/modal/dongche/dongche2/tileset.json`
@@ -1013,7 +1034,7 @@ const mapInit = async () => {
     // WebGPU 只接受 1 或 4 的 sampleCount，这里必须是 4（原来是 5，切 WebGPU 会校验失败）
     msaaSamples: 4,
     navigationHelpButton: false,
-    showRenderLoopErrors: false,
+    showRenderLoopErrors: false,   
     contextOptions: {
       // 'webgpu' | 'webgpu-compat' | 'auto' | 'webgl'
       renderer: CESIUM_RENDERER,
@@ -1064,6 +1085,7 @@ const mapInit = async () => {
         flyToRiver();
       })
       .catch((error) => {
+        if ((error as Error)?.name === 'RiverWaterBuildCancelled') return;
         console.error('[riverWater] 创建失败', error);
         (window as any).__riverError = error;
       });
@@ -1263,7 +1285,7 @@ const mapInit = async () => {
   viewer.scene.globe.tileCacheSize = 300;
   // viewer.scene.globe.maximumScreenSpaceError = 5
   // 启用深度检测
-  map.value.scene.globe.depthTestAgainstTerrain = false;
+  map.value.scene.globe.depthTestAgainstTerrain = true;
   // viewer.scene.globe.show = false;
 
   cesiumClickManager.init(map.value);
@@ -1411,10 +1433,10 @@ const mapInit = async () => {
 
       // createZhoujieLabel(map.value)
 
-      queryzhoujiePoint() //周界
-      querydevicesPoint()   //设备点位
+      // queryzhoujiePoint() //周界
+      // querydevicesPoint()   //设备点位
 
-      addDaozhaDevice(map.value) // 道闸点位
+      // addDaozhaDevice(map.value) // 道闸点位
       // enableCameraBoundsLock(map.value)
       // showBuilding();
       // showMapModels();
@@ -1804,67 +1826,102 @@ const removeRailwayRoute = () => {
   railwayRoutesCont.value = null;
   clearRailwayRoutes(map.value);
 }
+
+const loadBuildingTilesetItem = async (data: any, viewer: Cesium.Viewer) => {
+  const candidateUrls = [String(data.url)];
+  if (data.id === CD_DONGCHE_ID && /\/dongche\/tileset\.json(?:$|\?)/.test(String(data.url))) {
+    // 当前资源目录和 192.168.30.142 服务都只有 dongche2；保留用户给的 dongche 为首选，缺失时兼容回退。
+    candidateUrls.push(String(data.url).replace('/dongche/tileset.json', '/dongche2/tileset.json'));
+  }
+
+  let lastError: unknown;
+  for (const url of candidateUrls) {
+    try {
+      const tileset = await loadTilesetWithTransform({
+        url,
+        id: data.id,
+        lng: data.lng,
+        lat: data.lat,
+        height: data.height ?? 480,
+        heading: data.heading ?? -35,
+        scale: data.scale ?? 1,
+        offsetX: data.offsetX,
+        offsetY: data.offsetY,
+        offsetZ: data.offsetZ,
+      }, viewer);
+      if (tileset && data.id === CD_DONGCHE_ID) cdDongcheResolvedUrl = url;
+      return tileset;
+    } catch (error) {
+      lastError = error;
+      console.warn(`[cesium] 模型地址加载失败，尝试下一个地址：${url}`, error);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(`模型加载失败：${data.id}`);
+}
+
 const showBuilding = async () => {
   camerFlag.value = true
-  if (!map.value || buildFlag.value || buildLoading) return;
+  if (!map.value) return;
+  // 选择“段本部”时如果相机事件已经触发加载，必须等待同一个 Promise，不能直接返回空结果。
+  if (buildingLoadPromise) {
+    await buildingLoadPromise;
+    return;
+  }
+  if (buildFlag.value) return;
   // 刚失败过就先冷却，避免相机事件把同一个坏地址刷爆。
   if (buildFailedAt && Date.now() - buildFailedAt < BUILD_RETRY_COOLDOWN) return;
-  // buildLoading 只挡并发，buildFlag 表示“已加载过”；
-  // 全部失败时要把 buildFlag 回滚，否则一次网络抖动就会让建筑层永久无法重试。
-  buildLoading = true;
-  buildFlag.value = true
+  buildingLoadPromise = (async () => {
+    buildFlag.value = true
 
-  // 只清数组不销毁，旧 tileset 仍挂在场景里占显存（每次都叠加几百 MB）。
-  // 必须先移出图元集合再 destroy，否则会残留 GPU 资源。
-  if (map.value) {
-    buildingPrimitives.forEach((t) => {
+    modelTransformGizmo?.destroy();
+    modelTransformGizmo = null;
+    modelEditorState.selected = false;
+
+    // 只清数组不销毁，旧 tileset 仍挂在场景里占显存（每次都叠加几百 MB）。
+    // 必须先移出图元集合再 destroy，否则会残留 GPU 资源。
+    buildingPrimitives.forEach((tileset) => {
       try {
-        map.value!.scene.primitives.remove(t);
-        t.destroy?.();
+        map.value?.scene.primitives.remove(tileset);
+        tileset.destroy?.();
       } catch (error) {
         console.warn("[cesium] 建筑模型释放失败", error);
       }
     });
-  }
-  buildingPrimitives.length = 0;
+    buildingPrimitives.length = 0;
+    buildingPrimitiveById.clear();
+
+    try {
+      for (const data of buildList.value) {
+        try {
+          if (!data?.modalShow || !data.url) continue;
+          const tileset = await loadBuildingTilesetItem(data, map.value);
+
+          if (tileset) {
+            buildingPrimitives.push(tileset);
+            buildingPrimitiveById.set(data.id, tileset);
+          }
+        } catch (error) {
+          // 单栋建筑失败不影响其余建筑，原来一抛异常整层都不再加载。
+          console.error(`[cesium] 建筑模型加载失败：${data?.id}`, error);
+        }
+      }
+    } finally {
+      // 一栋都没加载成功时允许下次重新触发；部分成功则保留已加载结果，避免重复叠加。
+      if (buildingPrimitives.length === 0) {
+        buildFlag.value = false;
+        buildFailedAt = Date.now();
+      } else {
+        buildFailedAt = 0;
+      }
+      // 建筑加载完成后，给建筑 tileset 应用阴影（投射 + 接收）。
+      if (map.value) applyBuildingShadows(map.value, buildingPrimitives, true);
+    }
+  })();
 
   try {
-    for (const data of buildList.value) {
-      try {
-        if (!data?.modalShow || !data.url) continue;
-        const tileset = await loadTilesetWithTransform({
-          url: data.url,
-          id: data.id,
-          lng: data.lng,
-          lat: data.lat,
-          height: data.height || 480,
-          heading: data.heading || -35,     // 正常旋转 90 度
-          scale: data.scale || 1,      // 缩放保持原样
-          offsetX: data.offsetX,      // 水平往东挪 2 米
-          offsetY: data.offsetY,     // 水平往南挪 1 米
-          offsetZ: data.offsetZ,     // 垂直微调，119 这类本地原点不在底部的 tileset 会用到
-        }, map.value);
-
-        if (tileset) {
-          // tileset.maximumScreenSpaceError = 2048;
-          buildingPrimitives.push(tileset);
-        }
-      } catch (error) {
-        // 单栋建筑失败不影响其余建筑，原来一抛异常整层都不再加载。
-        console.error(`[cesium] 建筑模型加载失败：${data?.id}`, error);
-      }
-    }
+    await buildingLoadPromise;
   } finally {
-    buildLoading = false;
-    // 一栋都没加载成功时允许下次重新触发；部分成功则保留已加载结果，避免重复叠加。
-    if (buildingPrimitives.length === 0) {
-      buildFlag.value = false;
-      buildFailedAt = Date.now();
-    } else {
-      buildFailedAt = 0;
-    }
-    // 建筑加载完成后，给建筑 tileset 应用阴影（投射 + 接收）。
-    applyBuildingShadows(map.value, buildingPrimitives as unknown as Cesium.Cesium3DTileset[], true);
+    buildingLoadPromise = null;
   }
 
 };
@@ -2206,6 +2263,9 @@ const backHomeView = async () => {
 // }
 
 const mapDestroy = () => {
+  // 先取消仍在等待地形/采样的河面任务，并移除已创建 Primitive。
+  hideRiverWater();
+  delete (window as any).__fuzhouWater;
   buildingLayerVideoHover.destroy();
   closeBuildingLayerVideoPopup();
   clearActiveRescueRoutes()
@@ -2225,9 +2285,13 @@ const mapDestroy = () => {
   removeImagerySwitchListener = null;
   removeBeforeLabelListener?.();
   removeBeforeLabelListener = null;
+  modelTransformGizmo?.destroy();
+  modelTransformGizmo = null;
+  modelEditorState.selected = false;
   // 分层模型的模块级引用要一起释放，否则下次挂载会被“已加载”判断挡住。
   clearBuildingLayers();
   buildingPrimitives.length = 0;
+  buildingPrimitiveById.clear();
   buildFlag.value = false;
   buildFailedAt = 0;
   // pujiangTreeManager?.destroy()
@@ -2290,7 +2354,221 @@ const trainFollowCamera = () => {
 // const loadedFloors: any = [];
 const initlayerBuild = async () => {
   if (!map.value) return;
-  useBuildingLayers(map.value)
+  if (buildingLayersLoadingPromise) {
+    await buildingLayersLoadingPromise;
+    return;
+  }
+  if (loadedFloors.length > 0) return;
+
+  buildingLayersLoadingPromise = useBuildingLayers(map.value);
+  try {
+    await buildingLayersLoadingPromise;
+  } finally {
+    buildingLayersLoadingPromise = null;
+  }
+}
+
+const getCdDongcheConfig = () => buildList.value.find((item) => item.id === CD_DONGCHE_ID);
+
+const waitForBuildingPrimitive = (
+  id: string,
+  timeoutMs = 20_000,
+): Promise<Cesium.Cesium3DTileset | undefined> => new Promise((resolve) => {
+  const startedAt = performance.now();
+  const check = () => {
+    const tileset = buildingPrimitiveById.get(id);
+    if (tileset && !tileset.isDestroyed()) {
+      resolve(tileset);
+      return;
+    }
+    if (!buildingLoadPromise || performance.now() - startedAt >= timeoutMs) {
+      resolve(undefined);
+      return;
+    }
+    window.setTimeout(check, 80);
+  };
+  check();
+});
+
+const ensureCdDongcheTileset = async () => {
+  const existing = buildingPrimitiveById.get(CD_DONGCHE_ID);
+  if (existing && !existing.isDestroyed()) return existing;
+  if (buildingLoadPromise) {
+    // cd-dongche 是列表第一项；一旦它完成就立即返回，不等待其他城市模型。
+    const loadedByGroup = await waitForBuildingPrimitive(CD_DONGCHE_ID);
+    if (loadedByGroup && !loadedByGroup.isDestroyed()) return loadedByGroup;
+  }
+  if (cdDongcheLoadPromise) return cdDongcheLoadPromise;
+
+  const viewer = map.value as Cesium.Viewer | null;
+  const config = getCdDongcheConfig();
+  if (!viewer || viewer.isDestroyed() || !config?.url) return undefined;
+
+  // “选择段本部”只等待这一份 tileset，不再被福州南站、沈阳站的顺序加载拖住。
+  cdDongcheLoadPromise = (async () => {
+    const tileset = await loadBuildingTilesetItem(config, viewer);
+    if (!tileset) return undefined;
+    buildingPrimitives.push(tileset);
+    buildingPrimitiveById.set(CD_DONGCHE_ID, tileset);
+    buildFlag.value = true;
+    buildFailedAt = 0;
+    applyBuildingShadows(viewer, [tileset], true);
+    return tileset;
+  })();
+
+  try {
+    return await cdDongcheLoadPromise;
+  } finally {
+    cdDongcheLoadPromise = null;
+  }
+}
+
+const stopCdDongcheEditor = () => {
+  modelTransformGizmo?.destroy();
+  modelTransformGizmo = null;
+  modelEditorState.selected = false;
+}
+
+const selectCdDongcheModel = async () => {
+  const viewer = map.value as Cesium.Viewer | null;
+  if (!viewer || viewer.isDestroyed()) {
+    ElMessage.warning('地图尚未准备好，请稍后再试');
+    return;
+  }
+
+  if (modelEditorState.loading) return;
+  modelEditorState.loading = true;
+  modelEditorState.status = '正在加载 cd-dongche 模型…';
+  ElMessage.info('正在加载并定位段本部模型…');
+  try {
+    const tileset = await ensureCdDongcheTileset();
+    const config = getCdDongcheConfig();
+    if (!tileset || tileset.isDestroyed() || !config) {
+      throw new Error('没有加载到 cd-dongche，请检查 tileset 地址');
+    }
+
+    stopCdDongcheEditor();
+    Object.assign(modelEditorState, {
+      selected: true,
+      mode: 'translate' as ModelTransformMode,
+      lng: config.lng,
+      lat: config.lat,
+      height: config.height ?? 0,
+      heading: config.heading ?? 0,
+      scale: config.scale ?? 1,
+    });
+
+    const initial: ModelTransformValues = {
+      lng: config.lng,
+      lat: config.lat,
+      height: config.height ?? 0,
+      heading: config.heading ?? 0,
+      scale: config.scale ?? 1,
+      pitch: config.pitch ?? 0,
+      roll: config.roll ?? 0,
+      offsetX: config.offsetX ?? 0,
+      offsetY: config.offsetY ?? 0,
+      offsetZ: config.offsetZ ?? 0,
+    };
+    modelTransformGizmo = createModelTransformGizmo(viewer, tileset, {
+      mode: 'translate',
+      initial,
+      onChange: (values) => {
+        Object.assign(config, {
+          lng: values.lng,
+          lat: values.lat,
+          height: values.height,
+          heading: values.heading,
+          scale: values.scale,
+        });
+        Object.assign(modelEditorState, {
+          lng: values.lng,
+          lat: values.lat,
+          height: values.height,
+          heading: values.heading,
+          scale: values.scale,
+        });
+      },
+    });
+    if (!modelTransformGizmo) {
+      throw new Error('段本部模型控制器创建失败');
+    }
+
+    const usedFallback = /\/dongche2\/tileset\.json(?:$|\?)/.test(cdDongcheResolvedUrl);
+    modelEditorState.status = usedFallback
+      ? '已选中段本部，正在定位（dongche 路径缺失，已使用 dongche2 资源）…'
+      : '已选中段本部，正在定位…';
+
+    let flightTimeout: number | null = null;
+    const radius = tileset.boundingSphere?.radius ?? 100;
+    try {
+      await Promise.race([
+        viewer.flyTo(tileset, {
+          duration: 1.2,
+          offset: new Cesium.HeadingPitchRange(
+            0,
+            Cesium.Math.toRadians(-35),
+            Cesium.Math.clamp(radius * 2.5, 250, 8_000),
+          ),
+        }),
+        new Promise<boolean>((resolve) => {
+          flightTimeout = window.setTimeout(() => resolve(false), 3_000);
+        }),
+      ]);
+    } catch (error) {
+      console.warn('[模型编辑] 定位段本部模型失败，控制器仍保持可用', error);
+    } finally {
+      if (flightTimeout !== null) window.clearTimeout(flightTimeout);
+    }
+
+    // 飞行会改变屏幕像素比例，结束后重算一次控制轴长度。
+    modelTransformGizmo?.setMode(modelEditorState.mode);
+    modelEditorState.status = usedFallback
+      ? '已选中段本部（dongche 路径缺失，已使用 dongche2 资源）'
+      : '已选中段本部，可移动、旋转和缩放';
+    ElMessage.success('已选中段本部：可移动、旋转和缩放');
+  } catch (error) {
+    console.error('[模型编辑] 段本部选择失败', error);
+    stopCdDongcheEditor();
+    modelEditorState.status = error instanceof Error
+      ? `选择失败：${error.message}`
+      : '段本部模型选择失败';
+    ElMessage.error(modelEditorState.status);
+  } finally {
+    // 任一步骤异常都必须解除按钮 loading，否则后续点击会被静默拦截。
+    modelEditorState.loading = false;
+  }
+}
+
+type ModelEditorAction = 'select' | 'translate' | 'rotate' | 'scale' | 'finish';
+
+const handleModelEditorAction = async (action: ModelEditorAction) => {
+  if (action === 'select') {
+    await selectCdDongcheModel();
+    return;
+  }
+  if (action === 'finish') {
+    stopCdDongcheEditor();
+    modelEditorState.status = '已结束段本部模型编辑';
+    return;
+  }
+  modelEditorState.mode = action;
+  modelTransformGizmo?.setMode(action);
+}
+
+const handleModelEditorPatch = (patch: Partial<ModelTransformValues>) => {
+  const normalized: Partial<ModelTransformValues> = {};
+  (['lng', 'lat', 'height', 'heading', 'scale'] as const).forEach((key) => {
+    const value = patch[key];
+    if (typeof value === 'number' && Number.isFinite(value)) normalized[key] = value;
+  });
+  if (typeof normalized.scale === 'number') {
+    normalized.scale = Cesium.Math.clamp(normalized.scale, 0.01, 100);
+  }
+  Object.assign(modelEditorState, normalized);
+  const config = getCdDongcheConfig();
+  if (config) Object.assign(config, normalized);
+  modelTransformGizmo?.update(normalized);
 }
 
 
@@ -2557,7 +2835,9 @@ const changeCusiumActive = async (val: number | string, mapType?: boolean) => {
     /> -->
     <div class='backMap'>
       <!-- v-if="mapFlag" -->
-      <cesiumCollapse v-if="mapFlag" :viewer="map" @cesiumFun="changeCusiumActive">
+      <cesiumCollapse v-if="mapFlag" :viewer="map" :model-editor-state="modelEditorState"
+        @cesiumFun="changeCusiumActive" @model-editor-action="handleModelEditorAction"
+        @model-editor-patch="handleModelEditorPatch">
         <template #emergency-navigation>
           <!-- 应急救援道路导航面板，放在“应急救援”折叠项内，复用右侧按钮风格。 -->
           <div class="sichuan-navigation-panel">

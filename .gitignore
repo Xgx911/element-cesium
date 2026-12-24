@@ -17,3 +17,6 @@ public/modal
 # 本地日志
 dev9.log
 *.log
+
+# 路网图数据（158MB，外置静态资源）
+public/roads.graph.json

@@ -49,7 +49,7 @@ const FIRE_STATION_SIGN_TEXT_CENTER_Y =
   FIRE_STATION_SIGN_BLACK_TOP + FIRE_STATION_SIGN_BLACK_HEIGHT / 2;
 const FIRE_STATION_SIGN_BLACK_COLOR = "#00131a";
 const FIRE_STATION_SIGN_SCALE = 0.6
-const FIRE_STATION_SIGN_IMAGE_URL = `${globelvar.projectUrl}/tezhong.png`;
+const FIRE_STATION_SIGN_IMAGE_URL = `/tezhong.png`;
 
 let fireStationSignImagePromise: Promise<HTMLImageElement> | null = null;
 let emergencyMarkerRenderToken = 0;
@@ -65,16 +65,16 @@ export const emergencyMarkers: EmergencyMarker[] = [
     groundHeight: 456,
     markerHeight: 500,
     sourceNote: "",
-    url: `${globelvar.projectUrl}/xiaofang.png`,
+    url: `/xiaofang.png`,
     lineFlag: true,
-    popupImageUrl: `${globelvar.projectUrl}/img/119.jpg`,
+    popupImageUrl: `/img/119.jpg`,
     resourceType: "消防机关",
     contact: "119",
     address: "成华区府青路街道八里庄路73号",
     distance: "0.8km",
     estimatedTime: "3分钟",
     rescueStatus: "时刻准备中",
-    icon: `${globelvar.projectUrl}/img/fireicon.png`,
+    icon: `/img/fireicon.png`,
     minute: 3,
     stationName: '段本部'
 
@@ -90,15 +90,15 @@ export const emergencyMarkers: EmergencyMarker[] = [
     markerHeight: 500,
     sourceNote: "",
      lineFlag: true,
-    url: `${globelvar.projectUrl}/xiaofang.png`,
-    popupImageUrl: `${globelvar.projectUrl}/img/119.jpg`,
+    url: `/xiaofang.png`,
+    popupImageUrl: `/img/119.jpg`,
     resourceType: "消防机关",
     contact: "119",
     address: "成华区建功路119号",
     distance: "3.2km",
     estimatedTime: "11分钟",
     rescueStatus: "时刻准备中",
-    icon: `${globelvar.projectUrl}/img/fireicon.png`,
+    icon: `/img/fireicon.png`,
     minute: 11,
     stationName: '段本部'
   },
@@ -115,15 +115,15 @@ export const emergencyMarkers: EmergencyMarker[] = [
     markerHeight: 500,
     sourceNote: "",
      lineFlag: true,
-    url: `${globelvar.projectUrl}/xiaofang.png`,
-    popupImageUrl: `${globelvar.projectUrl}/img/119.jpg`,
+    url: `/xiaofang.png`,
+    popupImageUrl: `/img/119.jpg`,
     resourceType: "消防机关",
     contact: "119",
     address: "青羊区江汉路150号",
     distance: "7.2km",
     estimatedTime: "22分钟",
     rescueStatus: "时刻准备中",
-    icon: `${globelvar.projectUrl}/img/fireicon.png`,
+    icon: `/img/fireicon.png`,
     minute: 22,
     stationName: '段本部'
   },
@@ -137,8 +137,8 @@ export const emergencyMarkers: EmergencyMarker[] = [
   //   groundHeight: 456,
   //   markerHeight: 500,
   //   sourceNote: "",
-  //   url: `${globelvar.projectUrl}/gongan.png`,
-  //   popupImageUrl: `${globelvar.projectUrl}/img/rmzf.png`,
+  //   url: `/gongan.png`,
+  //   popupImageUrl: `/img/rmzf.png`,
   //   resourceType: "行政管理机关",
   //   contact: "028-88522340",
   //   address: "蒲江县政府街31号",
@@ -160,16 +160,16 @@ export const emergencyMarkers: EmergencyMarker[] = [
     groundHeight: 456,
     markerHeight: 500,
     sourceNote: "",
-    url: `${globelvar.projectUrl}/hispoty.png`,
+    url: `/hispoty.png`,
     lineFlag: true,
-    popupImageUrl: `${globelvar.projectUrl}/img/120.jpg`,
+    popupImageUrl: `/img/120.jpg`,
     resourceType: "综合医院",
     contact: "028-65718669",
     address: "金牛区二环路北四段72号",
     distance: "3.2km",
     estimatedTime: "9分钟",
     rescueStatus: "时刻准备中",
-    icon: `${globelvar.projectUrl}/img/historyion.png`,
+    icon: `/img/historyion.png`,
     minute: 9,
     stationName: '段本部'
   },
@@ -185,16 +185,16 @@ export const emergencyMarkers: EmergencyMarker[] = [
     groundHeight: 456,
     markerHeight: 500,
     sourceNote: "",
-    url: `${globelvar.projectUrl}/hispoty.png`,
+    url: `/hispoty.png`,
     lineFlag: true,
-    popupImageUrl: `${globelvar.projectUrl}/img/120.jpg`,
+    popupImageUrl: `/img/120.jpg`,
     resourceType: "三甲医院",
     contact: "028-60868888",
     address: "金牛区二环路北二段82号",
     distance: "5.5km",
     estimatedTime: "15分钟",
     rescueStatus: "时刻准备中",
-    icon: `${globelvar.projectUrl}/img/historyion.png`,
+    icon: `/img/historyion.png`,
     minute: 15,
     stationName: '段本部'
   },
@@ -212,16 +212,16 @@ export const emergencyMarkers: EmergencyMarker[] = [
     groundHeight: 456,
     markerHeight: 500,
     sourceNote: "",
-    url: `${globelvar.projectUrl}/hispoty.png`,
+    url: `/hispoty.png`,
     lineFlag: true,
-    popupImageUrl: `${globelvar.projectUrl}/img/120.jpg`,
+    popupImageUrl: `/img/120.jpg`,
     resourceType: "三甲医院",
     contact: "028-83434576",
     address: "成华区二环路北四段4号",
     distance: "3.5km",
     estimatedTime: "10分钟",
     rescueStatus: "时刻准备中",
-    icon: `${globelvar.projectUrl}/img/historyion.png`,
+    icon: `/img/historyion.png`,
     minute: 10,
     stationName: '段本部'
   },
@@ -235,8 +235,8 @@ export const emergencyMarkers: EmergencyMarker[] = [
     groundHeight: 456,
     markerHeight: 500,
     sourceNote: "",
-    url: `${globelvar.projectUrl}/gongan.png`,
-    popupImageUrl: `${globelvar.projectUrl}/img/110.jpeg`,
+    url: `/gongan.png`,
+    popupImageUrl: `/img/110.jpeg`,
     resourceType: "公安局",
     contact: "028-86406409",
     address: "成华区府青路二段17号",
@@ -938,7 +938,7 @@ const showEmergencyMarkerPopup = async (
   // =========================
 
   const popupBackgroundUrl =
-    `${globelvar.projectUrl}/sitePopul.png`;
+    `/sitePopul.png`;
 
   try {
     popupBackgroundImage =

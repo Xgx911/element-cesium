@@ -102,7 +102,7 @@ export const emergencyRoute = async (map: Cesium.Viewer | null | undefined) => {
         activeRescueRouteDestroys.push(runner.destroy);
       }
     } catch (error) {
-      console.error("应急路线计算失败：", marker.id, error);
+      console.error("应急路线计算失败1：", marker.id, error);
     }
   }
 };

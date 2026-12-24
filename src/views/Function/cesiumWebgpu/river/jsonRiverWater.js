@@ -420,6 +420,9 @@ export default class RiverWater {
   // 【超核级性能重构】：单管道零分配扫描网格
   // ==========================================
   _initMeteors() {
+    // 默认关闭流向箭头时不扫描整张 flowmap，也不创建隐藏 Primitive。
+    // 用户在面板中开启后，updateUniforms 会按需首次创建。
+    if (!this.params.showMeteor) return;
     const size = this.textureSize;
     const canvas = this._flowmapCanvas;
     const ctx = canvas.getContext('2d');
@@ -1033,6 +1036,9 @@ export default class RiverWater {
     uniforms.u_fresnelIntensity = this.params.fresnelIntensity;
     uniforms.u_exposure = this.params.exposure;
 
+    if (this.params.showMeteor && !this.meteorPrimitive) {
+      this._initMeteors();
+    }
     if (this.meteorPrimitive) {
       this.meteorPrimitive.show = this.params.showMeteor;
     }
@@ -1123,17 +1129,21 @@ export default class RiverWater {
   }
 
   destroy() {
+    if (this._updateTimer) {
+      clearTimeout(this._updateTimer);
+      this._updateTimer = null;
+    }
     if (this.debugCanvas && this.debugCanvas.parentNode) {
       this.debugCanvas.parentNode.removeChild(this.debugCanvas);
     }
     this.debugCanvas = null;
 
-    if (this.viewer && this.primitive) {
+    if (this.viewer && !this.viewer.isDestroyed?.() && this.primitive) {
       this.viewer.scene.primitives.remove(this.primitive)
     }
     this.primitive = null
 
-    if (this.viewer && this.meteorPrimitive) {
+    if (this.viewer && !this.viewer.isDestroyed?.() && this.meteorPrimitive) {
       this.viewer.scene.primitives.remove(this.meteorPrimitive);
     }
     this.meteorPrimitive = null;

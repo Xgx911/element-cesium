@@ -15,6 +15,11 @@
       25.96711
     ],
     "shorePx": 2,
+    "terrainWidth": {
+      "minHalfWidth": 35,
+      "maxHalfWidth": 1400,
+      "bankRise": 2.5
+    },
     "lengthKm": 216.6,
     "bbox": {
       "west": 118.174713,
@@ -40,6 +45,11 @@
       26.01447
     ],
     "shorePx": 2,
+    "terrainWidth": {
+      "minHalfWidth": 10,
+      "maxHalfWidth": 180,
+      "bankRise": 1.5
+    },
     "lengthKm": 30.4,
     "bbox": {
       "west": 119.209825,

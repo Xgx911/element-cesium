@@ -47,6 +47,8 @@ const SYSTEMS = [
     unionGroups: true, // 多段用几何并集焊成一个面，内部不留边界
     height: 'byLng',
     widthScale: 1.12,
+    // 运行时会用本地 DEM 横断面寻找两岸；这里是防止无效地形把宽度拉到极端的安全范围。
+    terrainWidth: { minHalfWidth: 35, maxHalfWidth: 1400, bankRise: 2.5 },
   },
   {
     name: '白龙江',
@@ -60,6 +62,7 @@ const SYSTEMS = [
     useGrwl: false, // 这条内河不在 GRWL 里，借用大江宽度会失真
     taperEnds: false,
     widthScale: 0.45,
+    terrainWidth: { minHalfWidth: 10, maxHalfWidth: 180, bankRise: 1.5 },
   },
   { name: '黑龙江', members: ['黑龙江'], maxChains: 4, height: 0, widthScale: 0.6, src: 'public/hlj/' },
 ]
@@ -627,13 +630,15 @@ for (const system of SYSTEMS) {
         river: system.name,
         focus: [focus[0], focus[1]],
         center: [outer[Math.floor(outer.length / 2)][0], outer[Math.floor(outer.length / 2)][1]],
-        rawChain: parts.flatMap((p) => p.smooth),
+        // 保留各条支汊的 MultiLine 拓扑，不能 flatMap 后用直线把不相邻河段桥接起来。
+        rawChain: parts.map((p) => p.smooth),
         ring: outer,
         rings,
         km: parts.reduce((a, p) => a + p.km, 0),
         height: Number(sysHeightAt(focus[0]).toFixed(1)),
         midLng: focus[0],
         shorePx: 2,
+        terrainWidth: system.terrainWidth,
         bbox: {
           west: Math.min(...lngs),
           east: Math.max(...lngs),
@@ -659,6 +664,7 @@ for (const system of SYSTEMS) {
       height: Number(sysHeightAt(p.midLng).toFixed(1)),
       midLng: p.midLng,
       shorePx: 2,
+      terrainWidth: system.terrainWidth,
       bbox: {
         west: Math.min(...lngs),
         east: Math.max(...lngs),
@@ -697,6 +703,7 @@ reaches.forEach((r, i) => {
     center: r.center,
     focus: r.focus,
     shorePx: r.shorePx,
+    terrainWidth: r.terrainWidth,
     lengthKm: Number(r.km.toFixed(1)),
     bbox: r.bbox,
     points: r.ring.length,

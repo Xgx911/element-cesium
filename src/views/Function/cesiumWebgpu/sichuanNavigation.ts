@@ -4,7 +4,7 @@ declare const globelvar: any;
 
 const SICHUAN_NAVIGATION_ENTITY_PREFIX = "sichuan-navigation-";
 // 前端离线道路图数据。这个文件由四川道路数据预处理得到，页面启动后按需 fetch。
-const SICHUAN_ROAD_GRAPH_URL = `${globelvar.projectUrl}/modal/sichuan-roads/roads.graph.json`;
+const SICHUAN_ROAD_GRAPH_URL = `/roads.graph.json`;
 // 起终点图标由 canvas 生成，缓存 dataURL，避免每次切换点位都重新画图。
 const routePointImageCache = new Map<string, string>();
 // 当前道路图只覆盖四川附近，先做范围校验，避免用户点到外省后 A* 搜索无意义地跑完整图。

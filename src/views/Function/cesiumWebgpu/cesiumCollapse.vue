@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // 本项目未全局注册 element-plus，用到的组件必须显式导入，否则会被当成未知标签渲染
-import { ElCollapse, ElCollapseItem, ElButton } from 'element-plus'
+import { ElCollapse, ElCollapseItem, ElButton, ElMessage } from 'element-plus'
 import { ref, watch, reactive, computed, onMounted, onBeforeUnmount } from "vue";
 import RiverGuiMount from "./RiverGuiMount.vue";
+import ForestControl from "./forest/ForestControl.vue";
+import { startRescueDemo, stopRescueDemo, isRescueDemoActive } from "./rescueDemo";
 import * as Cesium from "cesium";
 import { setShadowEnabled, setDirectionalLight, enableShadowFollowCamera, disableShadowFollowCamera } from './shadowController'
 import {
@@ -13,21 +15,86 @@ import {
   setBetterSkyStateListener,
   getBetterSkyState,
   retryBetterSkyAssets,
-  setCloudSpeed,
   type BetterSkyAssetSnapshot,
 } from './betterSkyController'
 
+type ModelEditorMode = 'translate' | 'rotate' | 'scale';
+type ModelEditorAction = 'select' | ModelEditorMode | 'finish';
+interface ModelEditorState {
+  selected: boolean;
+  loading: boolean;
+  status: string;
+  mode: ModelEditorMode;
+  lng: number;
+  lat: number;
+  height: number;
+  heading: number;
+  scale: number;
+}
+
 const props = defineProps<{
   viewer?: Cesium.Viewer | null;
+  modelEditorState?: ModelEditorState;
 }>();
 
-const emit = defineEmits(['cesiumFun'])
+const emit = defineEmits<{
+  cesiumFun: [type: number | string, mapType: boolean];
+  modelEditorAction: [action: ModelEditorAction];
+  modelEditorPatch: [patch: Partial<Pick<ModelEditorState, 'lng' | 'lat' | 'height' | 'heading' | 'scale'>>];
+}>()
 let mapType = ref<boolean>(true)
 const backHome = (type: number | string) => {
 
     emit('cesiumFun', type, mapType.value)
     mapType.value = !mapType.value
 }
+
+const runModelEditorAction = (action: ModelEditorAction) => {
+  emit('modelEditorAction', action);
+}
+
+const updateModelEditorValue = (
+  key: 'lng' | 'lat' | 'height' | 'heading' | 'scale',
+  event: Event,
+) => {
+  const value = Number((event.target as HTMLInputElement).value);
+  if (Number.isFinite(value)) emit('modelEditorPatch', { [key]: value });
+}
+
+// ==================== 应急救演练（车 → 火点 → 喷水） ====================
+const rescueRunning = ref(false);
+const rescueStatus = ref("");
+
+const startRescue = async () => {
+    const viewer = props.viewer;
+    if (!viewer || viewer.isDestroyed()) {
+        ElMessage.warning("地图还没准备好，稍后再试");
+        return;
+    }
+    if (isRescueDemoActive()) {
+        ElMessage.info("救援演练已在进行中");
+        return;
+    }
+    rescueRunning.value = true;
+    try {
+        await startRescueDemo(viewer, {
+            onStatus: (text) => {
+                rescueStatus.value = text;
+            },
+        });
+    } catch (error) {
+        console.error("[救援演示] 启动失败", error);
+        rescueStatus.value = "启动失败，详见控制台";
+        ElMessage.error("救援演练启动失败");
+    } finally {
+        rescueRunning.value = false;
+    }
+};
+
+const stopRescue = () => {
+    stopRescueDemo();
+    rescueStatus.value = "已关闭";
+};
 
 // ==================== 阴影 / 渲染设置 ====================
 // 阴影配置（对应 shadowController 里的参数）
@@ -129,11 +196,6 @@ const betterSkyEnabled = ref(false);
 const betterSkyLoading = ref(false);
 const betterSkyError = ref("");
 const betterSkyCoverage = ref(0.34);
-// 云层漂移速度倍数：SDK 默认 1 倍（0.0003 UV/s）几乎看不出在动，默认给 12 倍
-const betterSkySpeed = ref(12);
-// 体积光画质：low 只有 0.25 分辨率，是压 GPU 开销的主要手段
-//（注意：cloud 下没有 quality 字段，传了会被白名单校验拒绝）
-const betterSkyQuality = ref<'low' | 'balanced' | 'high'>('low');
 let betterSkyToken = 0;
 
 // 资源状态：SDK 加载失败不会抛异常，只记录在这里，必须显式展示才能定位 404 等问题。
@@ -191,17 +253,12 @@ watch(betterSkyEnabled, async (on) => {
   betterSkyLoading.value = true;
   betterSkyError.value = "";
   try {
-    await enableBetterSky(viewer, {
-      coverage: betterSkyCoverage.value,
-      localWeatherVelocity: [0.0003 * betterSkySpeed.value, 0.0001 * betterSkySpeed.value],
-      volumetricLight: { quality: betterSkyQuality.value },
-    });
+    await enableBetterSky(viewer, { coverage: betterSkyCoverage.value });
     // 启用后立即套用面板选择的光照时间（跟随实时时该调用无副作用）
     applyLightTime();
   } catch (error) {
     if (token !== betterSkyToken) return;
     betterSkyError.value = error instanceof Error ? error.message : String(error);
-    console.error('[云天空] 启用失败', error);
     betterSkyEnabled.value = false;
   } finally {
     if (token === betterSkyToken) betterSkyLoading.value = false;
@@ -211,16 +268,6 @@ watch(betterSkyEnabled, async (on) => {
 // 云量滑块实时生效
 watch(betterSkyCoverage, (value) => {
   if (isBetterSkyActive()) updateBetterSky({ coverage: value });
-});
-
-// 云速滑块实时生效
-watch(betterSkySpeed, (value) => {
-  if (isBetterSkyActive()) setCloudSpeed(value);
-});
-
-// 画质档位切换（会重建云的渲染目标，属 SDK 正常行为）
-watch(betterSkyQuality, (value) => {
-  if (isBetterSkyActive()) updateBetterSky({ volumetricLight: { quality: value } });
 });
 
 // ==================== 光照时间（BetterSky 太阳位置） ====================
@@ -298,8 +345,8 @@ function applyLightTime() {
 
 watch(lightTimeHour, () => applyLightTime());
 
-// 默认展开「河道水面」，进页面就能调参
-const activeGroups = ref<string[]>(["river"]);
+// 模型选择是本页的主要操作，首次进入就展示，避免用户还要先寻找折叠项。
+const activeGroups = ref<string[]>(["forest", "river", "1"]);
 
 onBeforeUnmount(() => {
   disableBetterSky();
@@ -309,6 +356,11 @@ onBeforeUnmount(() => {
 
 <template>
     <el-collapse v-model="activeGroups">
+        <!-- 树林生成放最上面：打开面板就能看到，方便直接圈范围 -->
+        <el-collapse-item name="forest">
+            <template #title>🌲 树林生成</template>
+            <ForestControl :viewer="props.viewer" />
+        </el-collapse-item>
         <!-- 河道水面：lil-gui 挂到这里，和右侧其它分组统一在一个面板里 -->
         <el-collapse-item name="river">
             <template #title>🌊 河道水面</template>
@@ -318,10 +370,67 @@ onBeforeUnmount(() => {
                 <template #title>视图返回</template>
                 <el-button type="info" plain @click='backHome(1)' class='m-r'>返回</el-button>
                 <el-button type="info" plain @click='backHome("1-2")' class='m-r'>地面压平</el-button>
-                <el-button type="info" plain @click='backHome("1-5")' class='m-r'>加载模型</el-button>
+                <el-button type="info" plain @click='backHome("1-5")' class='m-r'>加载模型</el-button> 
+                <el-button type="primary" plain :loading="props.modelEditorState?.loading"
+                    :class="['m-r', { 'is-active': props.modelEditorState?.selected }]"
+                    @click="runModelEditorAction('select')">
+                    {{ props.modelEditorState?.selected ? '重新定位段本部' : '选择段本部模型' }}
+                </el-button>
+                <div v-if="props.modelEditorState?.status" class="model-editor-status">
+                    {{ props.modelEditorState.status }}
+                </div>
                 <el-button type="info" plain @click='backHome("1-3")' class='m-r'>分层</el-button>
                 <el-button type="info" plain @click='backHome("1-4")' class='m-r'>合并</el-button>
                 <el-button type="info" plain @click='backHome("1-6", mapType)' class='m-r'>切换图片</el-button>
+                <div v-if="props.modelEditorState?.selected" class="model-editor-panel">
+                    <div class="render-group-title">段本部模型（cd-dongche）</div>
+                    <div class="model-editor-actions">
+                        <el-button type="info" plain size="small"
+                            :class="{ 'is-active': props.modelEditorState.mode === 'translate' }"
+                            @click="runModelEditorAction('translate')">移动 XYZ</el-button>
+                        <el-button type="info" plain size="small"
+                            :class="{ 'is-active': props.modelEditorState.mode === 'rotate' }"
+                            @click="runModelEditorAction('rotate')">旋转 H</el-button>
+                        <el-button type="info" plain size="small"
+                            :class="{ 'is-active': props.modelEditorState.mode === 'scale' }"
+                            @click="runModelEditorAction('scale')">缩放 S</el-button>
+                        <el-button type="danger" plain size="small"
+                            @click="runModelEditorAction('finish')">结束编辑</el-button>
+                    </div>
+                    <div class="model-editor-row">
+                        <span>经度 lng</span>
+                        <input class="model-editor-num" type="number" step="0.0000001"
+                            :value="props.modelEditorState.lng"
+                            @change="updateModelEditorValue('lng', $event)" />
+                    </div>
+                    <div class="model-editor-row">
+                        <span>纬度 lat</span>
+                        <input class="model-editor-num" type="number" step="0.0000001"
+                            :value="props.modelEditorState.lat"
+                            @change="updateModelEditorValue('lat', $event)" />
+                    </div>
+                    <div class="model-editor-row">
+                        <span>高度 height</span>
+                        <input class="model-editor-num" type="number" step="0.1"
+                            :value="props.modelEditorState.height"
+                            @change="updateModelEditorValue('height', $event)" />
+                    </div>
+                    <div class="model-editor-row">
+                        <span>旋转 heading</span>
+                        <input class="model-editor-num" type="number" step="0.1"
+                            :value="props.modelEditorState.heading"
+                            @change="updateModelEditorValue('heading', $event)" />
+                    </div>
+                    <div class="model-editor-row">
+                        <span>缩放 scale</span>
+                        <input class="model-editor-num" type="number" min="0.01" max="100" step="0.01"
+                            :value="props.modelEditorState.scale"
+                            @change="updateModelEditorValue('scale', $event)" />
+                    </div>
+                    <div class="render-tip">
+                        移动：红 X=东、绿 Y=北、蓝 Z=高程；旋转：拖黄色圆环；缩放：拖紫色 S 手柄。
+                    </div>
+                </div>
                         </el-collapse-item>
         <el-collapse-item name="7">
                 <template #title>周界</template>
@@ -341,6 +450,10 @@ onBeforeUnmount(() => {
                 <template #title>应急救援</template>
                 <!-- 右侧面板里预留应急救援导航状态和"选择起点/终点"按钮。 -->
                 <slot name="emergency-navigation"></slot>
+                <!-- 新增：车辆沿最近道路驶向火点并喷水灭火 -->
+                <el-button type="danger" plain :loading="rescueRunning" @click="startRescue" class='m-r'>开启救援</el-button>
+                <el-button type="info" plain @click="stopRescue" class='m-r'>关闭救援</el-button>
+                <div v-if="rescueStatus" class="render-tip">救援状态：{{ rescueStatus }}</div>
                 <el-button type="info" plain @click='backHome("3-1")' class='m-r'>开启</el-button>
                 <el-button type="info" plain @click='backHome("3-2")' class='m-r'>锁定视角</el-button>
                 <el-button type="info" plain @click='backHome("3-3")' class='m-r'>取消锁定</el-button>
@@ -386,20 +499,6 @@ onBeforeUnmount(() => {
                         <input type="range" min="0" max="1" step="0.02" v-model.number="betterSkyCoverage"
                             :disabled="!betterSkyEnabled" />
                         <span class="render-val">{{ betterSkyCoverage.toFixed(2) }}</span>
-                    </div>
-                    <div class="render-row">
-                        <span class="render-label">云速</span>
-                        <input type="range" min="0" max="30" step="1" v-model.number="betterSkySpeed"
-                            :disabled="!betterSkyEnabled" />
-                        <span class="render-val">{{ betterSkySpeed }}×</span>
-                    </div>
-                    <div class="render-row">
-                        <span class="render-label">体积光画质</span>
-                        <select v-model="betterSkyQuality" class="render-select" :disabled="!betterSkyEnabled">
-                            <option value="low">低（省 GPU）</option>
-                            <option value="balanced">均衡</option>
-                            <option value="high">高</option>
-                        </select>
                     </div>
                     <div class="render-row">
                         <span class="render-label">预设</span>
@@ -525,6 +624,61 @@ onBeforeUnmount(() => {
 .m-r {
     margin-right: 1rem;
     margin-bottom: 0.5rem;
+}
+
+.model-editor-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    margin: 0.35rem 0 0.75rem;
+    padding: 0.65rem;
+    border: 1px solid rgba(90, 143, 237, 0.45);
+    border-radius: 6px;
+    background: rgba(13, 25, 48, 0.72);
+}
+
+.model-editor-status {
+    margin: -0.1rem 0 0.55rem;
+    color: #8ab4ff;
+    font-size: 12px;
+    line-height: 1.45;
+    word-break: break-all;
+}
+
+.model-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.model-editor-actions .el-button {
+    margin: 0;
+}
+
+.model-editor-row {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    color: #aebed5;
+    font-size: 12px;
+}
+
+.model-editor-num {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border: 1px solid #405272;
+    border-radius: 4px;
+    outline: none;
+    color: #eef5ff;
+    background: #15213a;
+    font-variant-numeric: tabular-nums;
+}
+
+.model-editor-num:focus {
+    border-color: #5a8fed;
 }
 
 .cloud-action-panel {

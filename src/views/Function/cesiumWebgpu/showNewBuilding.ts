@@ -1,5 +1,55 @@
 import * as Cesium from "cesium";
 
+export interface TilesetTransformOptions {
+  lng: number;
+  lat: number;
+  height?: number;
+  heading?: number;
+  pitch?: number;
+  roll?: number;
+  scale?: number;
+  offsetX?: number;
+  offsetY?: number;
+  offsetZ?: number;
+}
+
+export const createTilesetTransformMatrix = (options: TilesetTransformOptions) => {
+  const {
+    lng,
+    lat,
+    height = 0,
+    heading = 0,
+    pitch = 0,
+    roll = 0,
+    scale = 1,
+    offsetX = 0,
+    offsetY = 0,
+    offsetZ = 0,
+  } = options;
+  const targetCenter = Cesium.Cartesian3.fromDegrees(lng, lat, height);
+  const hpr = new Cesium.HeadingPitchRoll(
+    Cesium.Math.toRadians(heading),
+    Cesium.Math.toRadians(pitch),
+    Cesium.Math.toRadians(roll),
+  );
+  const targetMatrix = Cesium.Transforms.headingPitchRollToFixedFrame(targetCenter, hpr);
+  const localTransform = Cesium.Matrix4.fromTranslationQuaternionRotationScale(
+    new Cesium.Cartesian3(offsetX, offsetY, offsetZ),
+    Cesium.Quaternion.IDENTITY,
+    new Cesium.Cartesian3(scale, scale, scale),
+  );
+  return Cesium.Matrix4.multiply(targetMatrix, localTransform, new Cesium.Matrix4());
+};
+
+export const applyTilesetTransform = (
+  tileset: Cesium.Cesium3DTileset,
+  options: TilesetTransformOptions,
+) => {
+  const matrix = createTilesetTransformMatrix(options);
+  tileset.modelMatrix = matrix;
+  return matrix;
+};
+
 
 
 export const loadTilesetWithTransform = async (
@@ -32,7 +82,6 @@ export const loadTilesetWithTransform = async (
 
   const {
     url,
-    id,
     lng,
     lat,
     height = 0,
@@ -71,44 +120,33 @@ export const loadTilesetWithTransform = async (
 // );
 
 tileset.shadows = Cesium.ShadowMode.ENABLED;   // 既投射又接收
-  // 2. 计算目标位置的 绝对位置 + 旋转 组合矩阵
-  const targetCenter = Cesium.Cartesian3.fromDegrees(lng, lat, height);
-  const hpr = new Cesium.HeadingPitchRoll(
-    Cesium.Math.toRadians(heading),
-    Cesium.Math.toRadians(pitch),
-    Cesium.Math.toRadians(roll)
-  );
-
-  // 官方标准函数：直接生成带有 经纬度高度(位置) 和 HPR(旋转) 的世界坐标矩阵
-  const targetMatrix = Cesium.Transforms.headingPitchRollToFixedFrame(targetCenter, hpr);
-
-  // 3. 【已修复】核心：加入缩放和 offsetX/Y 微调 (在局部坐标系下)
-  const localTranslation = new Cesium.Cartesian3(offsetX, offsetY, offsetZ);
-  const localScale = new Cesium.Cartesian3(scale, scale, scale);
-
-  // 使用标准的常规函数合成 局部平移+缩放 矩阵（不带有局部旋转）
-  const scaleAndOffsetMatrix = Cesium.Matrix4.fromTranslationQuaternionRotationScale(
-    localTranslation,
-    Cesium.Quaternion.IDENTITY, // 保持单位四元数，不旋转
-    localScale
-  );
-
-  // 融合得到最终的目标世界矩阵
-  const finalTargetMatrix = Cesium.Matrix4.multiply(targetMatrix, scaleAndOffsetMatrix, new Cesium.Matrix4());
+  // 2. 按同一套规范参数生成矩阵；编辑器也复用此函数，保证面板值与模型状态完全一致。
+  const finalTargetMatrix = createTilesetTransformMatrix({
+    lng,
+    lat,
+    height,
+    heading,
+    pitch,
+    roll,
+    scale,
+    offsetX,
+    offsetY,
+    offsetZ,
+  });
   // console.log(id,'模型id')
-  if (id.includes('cd-dongche') || id.includes('cd-')) {
-    // 4. 【关键纠偏】：擦除 CesiumLab 固化在模型里的原始中心点
-    const originCenter = tileset.boundingSphere.center;
-    const originMatrix = Cesium.Transforms.eastNorthUpToFixedFrame(originCenter);
-    const invOriginMatrix = Cesium.Matrix4.inverse(originMatrix, new Cesium.Matrix4());
+  // if (id.includes('cd-dongche') || id.includes('cd-')) {
+  //   // 4. 【关键纠偏】：擦除 CesiumLab 固化在模型里的原始中心点
+  //   const originCenter = tileset.boundingSphere.center;
+  //   const originMatrix = Cesium.Transforms.eastNorthUpToFixedFrame(originCenter);
+  //   const invOriginMatrix = Cesium.Matrix4.inverse(originMatrix, new Cesium.Matrix4());
 
-    // 5. 最终的模型矩阵 = 目标矩阵 × 原始逆矩阵
-    tileset.modelMatrix = Cesium.Matrix4.multiply(finalTargetMatrix, invOriginMatrix, new Cesium.Matrix4());
+  //   // 5. 最终的模型矩阵 = 目标矩阵 × 原始逆矩阵
+  //   tileset.modelMatrix = Cesium.Matrix4.multiply(finalTargetMatrix, invOriginMatrix, new Cesium.Matrix4());
 
-  } else {
+  // } else {
     tileset.modelMatrix = finalTargetMatrix;
 
-  }
+  // }
 
 
 
